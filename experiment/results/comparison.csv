@@ -1,0 +1,5 @@
+model_name,model_type,train_time_s,precision,recall,f1,roc_auc,pr_auc,latency_mean_ms,latency_p50_ms,latency_p95_ms,latency_p99_ms,tps_batch_1,tps_batch_100,tps_batch_1000,tps_batch_10000
+RandomForest,supervised_classification,4.808,1.0,0.979,0.9894,1.0,1.0,28.834733024000002,25.807448,36.4484989,37.41951923,40,4032,21865,177498
+XGBoost,supervised_classification,0.599,1.0,0.99,0.995,1.0,1.0,0.421766626,0.4720265,0.6804107499999998,0.85102452,3243,135195,1005114,1329584
+MLP,supervised_classification,8.224,0.8601,0.947,0.9015,0.9956,0.9753,0.107804574,0.0878515,0.18815434999999986,0.26037514999999933,4901,315085,1261454,5468985
+Spark_KMeans,unsupervised_clustering,8.583,0.05,0.491,0.0907,0.4999,0.05,,,,,,70,653,4617

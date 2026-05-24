@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  # ============================================================
+  # Backend: тесты + SBOM + OWASP Dependency Check (УКФ.2, УКФ.3)
+  # ============================================================
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Test backend
+        run: mvn -B test
+        working-directory: backend
+
+      # УКФ.2: генерация SBOM (Software Bill of Materials) в формате CycloneDX
+      - name: Generate SBOM (CycloneDX)
+        run: mvn -B cyclonedx:makeAggregateBom
+        working-directory: backend
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-sbom
+          path: backend/target/bom.json
+          if-no-files-found: warn
+
+      # УКФ.3: OWASP Dependency Check — поиск известных CVE в зависимостях
+      - name: OWASP Dependency Check
+        uses: dependency-check/Dependency-Check_Action@main
+        env:
+          JAVA_HOME: /opt/jdk
+        with:
+          project: payment-gateway-backend
+          path: backend
+          format: HTML
+          out: backend/target/dependency-check-report
+          args: >
+            --suppression backend/.dc-suppression.xml
+            --failOnCVSS 8
+            --enableRetired
+
+      - name: Upload Dependency Check Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-check-report
+          path: backend/target/dependency-check-report
+          if-no-files-found: warn
+
+  # ============================================================
+  # Frontend: сборка
+  # ============================================================
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package.json
+
+      - name: Build frontend
+        run: npm install && npm run build
+        working-directory: frontend
+
+  # ============================================================
+  # ML Antifraud: тесты + pip-audit (УКФ.3)
+  # ============================================================
+  antifraud-ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: antifraud-ml
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        working-directory: antifraud-ml
+        run: |
+          pip install pytest hypothesis
+          pytest -q tests
+
+      # УКФ.3: pip-audit — аудит зависимостей Python на известные CVE
+      - name: pip-audit (SBOM + CVE scan)
+        working-directory: antifraud-ml
+        run: |
+          pip install pip-audit cyclonedx-bom
+          pip-audit --requirement requirements.txt --format json --output pip-audit-report.json || true
+          cyclonedx-py requirements requirements.txt --output-format json > sbom-ml.json || true
+
+      - name: Upload ML pip-audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-pip-audit
+          path: |
+            antifraud-ml/pip-audit-report.json
+            antifraud-ml/sbom-ml.json
+          if-no-files-found: warn

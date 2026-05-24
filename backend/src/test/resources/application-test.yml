@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:gateway;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-secret-must-be-at-least-32-characters
+    expiration-ms: 3600000
+  ml-service-url: http://127.0.0.1:9
+  spark-score-enabled: false
+  bank:
+    delay-ms-min: 0
+    delay-ms-max: 0
+    failure-rate: 0

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP Dependency Check suppression file.
+  Используется для подавления ложноположительных срабатываний.
+  Каждое suppression должно содержать обоснование и дату добавления.
+  Документируйте исключения для прохождения аудита (УКФ.3 ФСТЭК).
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+  <!--
+  Пример подавления (раскомментировать при необходимости):
+  <suppress>
+    <notes>CVE-XXXX-XXXXX не применима: используется только для тестов / уязвимость не эксплуатируема в данном контексте. Дата: 2025-01.</notes>
+    <cve>CVE-XXXX-XXXXX</cve>
+  </suppress>
+  -->
+</suppressions>
