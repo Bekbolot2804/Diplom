@@ -3,8 +3,10 @@ package com.gateway.api;
 import com.gateway.api.dto.AuthDtos;
 import com.gateway.repo.AccountRepository;
 import com.gateway.repo.UserRepository;
+import com.gateway.security.JwtBlacklistService;
 import com.gateway.service.AuthService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -16,11 +18,14 @@ public class AuthController {
     private final AuthService authService;
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
+    private final JwtBlacklistService blacklistService;
 
-    public AuthController(AuthService authService, UserRepository userRepository, AccountRepository accountRepository) {
+    public AuthController(AuthService authService, UserRepository userRepository,
+                          AccountRepository accountRepository, JwtBlacklistService blacklistService) {
         this.authService = authService;
         this.userRepository = userRepository;
         this.accountRepository = accountRepository;
+        this.blacklistService = blacklistService;
     }
 
     @PostMapping("/register")
@@ -46,6 +51,14 @@ public class AuthController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(401).build();
         }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String bearer) {
+        if (bearer != null && bearer.startsWith("Bearer ")) {
+            blacklistService.blacklist(bearer.substring(7));
+        }
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/me")

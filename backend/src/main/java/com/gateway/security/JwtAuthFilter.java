@@ -20,10 +20,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final JwtBlacklistService blacklistService;
 
-    public JwtAuthFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthFilter(JwtService jwtService, UserRepository userRepository,
+                         JwtBlacklistService blacklistService) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.blacklistService = blacklistService;
     }
 
     @Override
@@ -35,6 +38,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
         String token = header.substring(7);
+        // Проверяем JWT blacklist (logout)
+        if (blacklistService.isBlacklisted(token)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.getWriter().write("{\"error\":\"Token has been revoked\"}");
+            return;
+        }
         try {
             var claims = jwtService.parse(token);
             String email = claims.getSubject();

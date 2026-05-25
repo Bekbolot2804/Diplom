@@ -1,4 +1,17 @@
 services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redisdata:/data
+    command: redis-server --appendonly yes
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -43,12 +56,18 @@ services:
       APP_JWT_SECRET: change-this-secret-in-production-min-32-chars!!
       APP_ML_SERVICE_URL: http://antifraud-ml:8000
       APP_SPARK_SCORE_ENABLED: "true"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      APP_CACHE_ENABLED: "true"
+      APP_IDEMPOTENCY_ENABLED: "true"
     # На хосте часто занят 8080 (IDEA, другой Spring). Задайте BACKEND_HTTP_PORT=8080 в .env или:
     # BACKEND_HTTP_PORT=8080 docker compose up -d
     ports:
       - "${BACKEND_HTTP_PORT:-8088}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       antifraud-ml:
         condition: service_started
@@ -183,3 +202,4 @@ services:
 volumes:
   pgdata:
   ml_models:
+  redisdata:

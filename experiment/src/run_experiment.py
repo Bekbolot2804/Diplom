@@ -5,8 +5,10 @@
 Запуск:
   python src/run_experiment.py
   EXPERIMENT_DATA_PATH=data/creditcard.csv python src/run_experiment.py
+  N_SYNTH=500000 python src/run_experiment.py
+  N_SYNTH=1000000 python src/run_experiment.py
 
-Выходные файлы (experiment/results/):
+Выходные файлы (experiment/results/ или results/synth_{N}/):
   comparison.json        — полные результаты всех моделей
   comparison.csv         — сводная таблица (без y_proba и confusion_matrix)
   roc_curves.png
@@ -33,7 +35,15 @@ from metrics import save_json, save_csv, print_summary_table
 from plots import generate_all
 from resource_monitor import ResourceMonitor
 
-RESULTS_DIR = os.path.join(os.path.dirname(_here), "results")
+_n_synth = int(os.environ.get("N_SYNTH", "100000"))
+_data_path = os.environ.get("EXPERIMENT_DATA_PATH")
+
+if _data_path:
+    RESULTS_DIR = os.path.join(os.path.dirname(_here), "results")
+elif _n_synth != 100_000:
+    RESULTS_DIR = os.path.join(os.path.dirname(_here), f"results/synth_{_n_synth // 1000}k")
+else:
+    RESULTS_DIR = os.path.join(os.path.dirname(_here), "results")
 
 
 def main() -> None:
@@ -43,7 +53,7 @@ def main() -> None:
     print("=" * 60)
 
     # 1. Данные
-    df = load_dataset()
+    df = load_dataset(path=_data_path, n_synth=_n_synth)
     X_train, X_test, y_train, y_test = split(df)
     print(f"Train: {len(X_train)}, Test: {len(X_test)}, "
           f"фрод в тесте: {y_test.sum()} ({y_test.mean()*100:.1f}%)")

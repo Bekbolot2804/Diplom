@@ -16,6 +16,16 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
 
 server:
   port: 8080
@@ -26,6 +36,11 @@ app:
     expiration-ms: 86400000
   ml-service-url: ${APP_ML_SERVICE_URL:http://localhost:8001}
   spark-score-enabled: ${APP_SPARK_SCORE_ENABLED:true}
+  cache:
+    enabled: ${APP_CACHE_ENABLED:true}
+  idempotency:
+    enabled: ${APP_IDEMPOTENCY_ENABLED:true}
+    ttl-hours: 24
   bank:
     delay-ms-min: 20
     delay-ms-max: 120
