@@ -3,25 +3,15 @@ import { useEffect, useState } from "react";
 import LoginPage from "./pages/LoginPage";
 import TransactionsPage from "./pages/TransactionsPage";
 import AdminPage from "./pages/AdminPage";
-import { getToken, me, setToken, type Me } from "./api";
+import { getToken } from "./api";
+import { UserProvider, useUser } from "./UserContext";
 
 function Layout({ children }: { children: React.ReactNode }) {
   const nav = useNavigate();
-  const [user, setUser] = useState<Me | null>(null);
-
-  useEffect(() => {
-    if (!getToken()) {
-      setUser(null);
-      return;
-    }
-    me()
-      .then(setUser)
-      .catch(() => setUser(null));
-  }, []);
+  const { user, clearUser } = useUser();
 
   const logout = () => {
-    setToken(null);
-    setUser(null);
+    clearUser();
     nav("/login");
   };
 
@@ -34,6 +24,10 @@ function Layout({ children }: { children: React.ReactNode }) {
         {user && (
           <span style={{ marginLeft: "1rem", opacity: 0.85 }}>
             {user.email} ({user.role})
+            {user.balance != null && (
+              <> · баланс {Number(user.balance).toFixed(2)} {user.currency ?? "USD"}</>
+            )}
+            {user.fraudFrozen && <> · <span className="err">заморожен</span></>}
           </span>
         )}
         {getToken() && (
@@ -54,11 +48,12 @@ function Private({ children }: { children: React.ReactNode }) {
 
 function AdminOnly({ children }: { children: React.ReactNode }) {
   const [ok, setOk] = useState<boolean | null>(null);
+  const { refreshMe } = useUser();
   useEffect(() => {
-    me()
-      .then((u) => setOk(u.role === "ADMIN"))
+    refreshMe()
+      .then((u) => setOk(u?.role === "ADMIN"))
       .catch(() => setOk(false));
-  }, []);
+  }, [refreshMe]);
   if (ok === null) return <p className="card">Загрузка</p>;
   if (!ok) return <Navigate to="/" replace />;
   return <>{children}</>;
@@ -66,29 +61,31 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <Layout>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/"
-          element={
-            <Private>
-              <TransactionsPage />
-            </Private>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <Private>
-              <AdminOnly>
-                <AdminPage />
-              </AdminOnly>
-            </Private>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Layout>
+    <UserProvider>
+      <Layout>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/"
+            element={
+              <Private>
+                <TransactionsPage />
+              </Private>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <Private>
+                <AdminOnly>
+                  <AdminPage />
+                </AdminOnly>
+              </Private>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </UserProvider>
   );
 }

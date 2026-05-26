@@ -24,6 +24,8 @@ BATCH_SECONDS = int(os.environ.get("BATCH_SECONDS", "5"))
 JDBC_URL = os.environ["JDBC_URL"]
 JDBC_USER = os.environ["JDBC_USER"]
 JDBC_PASSWORD = os.environ["JDBC_PASSWORD"]
+SPARK_FREEZE_SCORE_THRESHOLD = float(os.environ.get("SPARK_FREEZE_SCORE_THRESHOLD", "0.9"))
+SPARK_FREEZE_ENABLED = os.environ.get("SPARK_FREEZE_ENABLED", "true").lower() in ("1", "true", "yes")
 
 
 def parse_jdbc(url: str) -> tuple[str, str, str]:
@@ -142,6 +144,9 @@ def process_batch(spark: SparkSession) -> int:
     try:
         with conn.cursor() as cur:
             for row in results:
+                tx_id = int(row["id"])
+                score = float(row["spark_fraud_score"])
+                is_fraud = bool(row["spark_is_fraud"])
                 cur.execute(
                     """
                     UPDATE transactions
@@ -150,8 +155,31 @@ def process_batch(spark: SparkSession) -> int:
                         spark_processed = true
                     WHERE id = %s
                     """,
-                    (float(row["spark_fraud_score"]), bool(row["spark_is_fraud"]), int(row["id"])),
+                    (score, is_fraud, tx_id),
                 )
+                if (
+                    SPARK_FREEZE_ENABLED
+                    and is_fraud
+                    and score >= SPARK_FREEZE_SCORE_THRESHOLD
+                ):
+                    cur.execute(
+                        """
+                        UPDATE users u
+                        SET fraud_frozen = true,
+                            fraud_frozen_at = NOW(),
+                            fraud_frozen_reason = %s,
+                            fraud_frozen_tx_id = %s
+                        FROM accounts a
+                        WHERE a.user_id = u.id
+                          AND a.id = (SELECT account_id FROM transactions WHERE id = %s)
+                          AND u.fraud_frozen = false
+                        """,
+                        (
+                            f"SPARK_SCORE>={SPARK_FREEZE_SCORE_THRESHOLD}",
+                            tx_id,
+                            tx_id,
+                        ),
+                    )
         conn.commit()
     finally:
         conn.close()

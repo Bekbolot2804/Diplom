@@ -38,7 +38,14 @@ export async function register(email: string, password: string) {
   return j.token as string;
 }
 
-export type Me = { email: string; role: string; accountId: number };
+export type Me = {
+  email: string;
+  role: string;
+  accountId: number;
+  balance: number;
+  currency: string;
+  fraudFrozen: boolean;
+};
 
 export async function me(): Promise<Me> {
   const r = await fetch(`${API}/api/auth/me`, { headers: await authHeaders() });
@@ -49,6 +56,8 @@ export async function me(): Promise<Me> {
 export type Tx = {
   id: number;
   amount: string;
+  txType?: string;
+  counterpartyEmail?: string | null;
   merchant: string;
   status: string;
   bankStatus: string | null;
@@ -59,19 +68,75 @@ export type Tx = {
   createdAt: string;
 };
 
+export type TransferRecipient = {
+  userId: number;
+  email: string;
+};
+
+export type DemoProfile = "LEGIT" | "FRAUD";
+
 export async function listTransactions(): Promise<Tx[]> {
   const r = await fetch(`${API}/api/transactions`, { headers: await authHeaders() });
   if (!r.ok) throw new Error("failed");
   return r.json();
 }
 
-export async function createTransaction(amount: number, merchant: string) {
+export type ApiError = { error: string; message?: string };
+
+export async function parseApiError(r: Response): Promise<string> {
+  try {
+    const j = (await r.json()) as ApiError;
+    return j.message || j.error || `Ошибка ${r.status}`;
+  } catch {
+    return `Ошибка ${r.status}`;
+  }
+}
+
+export async function createTransaction(
+  amount: number,
+  merchant: string,
+  demoProfile?: DemoProfile
+) {
+  const body: Record<string, unknown> = { amount, merchant };
+  if (demoProfile === "FRAUD") {
+    body.demoProfile = "FRAUD";
+  }
   const r = await fetch(`${API}/api/transactions`, {
     method: "POST",
     headers: await authHeaders(),
-    body: JSON.stringify({ amount, merchant }),
+    body: JSON.stringify(body),
   });
+  if (!r.ok) {
+    const msg = await parseApiError(r);
+    throw new Error(msg);
+  }
+  return r.json() as Promise<Tx>;
+}
+
+export async function listTransferRecipients(): Promise<TransferRecipient[]> {
+  const r = await fetch(`${API}/api/transfers/recipients`, { headers: await authHeaders() });
   if (!r.ok) throw new Error("failed");
+  return r.json();
+}
+
+export async function createTransfer(
+  recipientUserId: number,
+  amount: number,
+  demoProfile?: DemoProfile
+) {
+  const body: Record<string, unknown> = { recipientUserId, amount };
+  if (demoProfile === "FRAUD") {
+    body.demoProfile = "FRAUD";
+  }
+  const r = await fetch(`${API}/api/transfers`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    const msg = await parseApiError(r);
+    throw new Error(msg);
+  }
   return r.json() as Promise<Tx>;
 }
 
@@ -85,6 +150,18 @@ export type Benchmark = {
   mlP95LatencyMs: number | null;
   sparkNote: string | null;
   createdAt: string;
+};
+
+export type AdminUser = {
+  id: number;
+  email: string;
+  role: string;
+  balance: number;
+  currency: string;
+  fraudFrozen: boolean;
+  fraudFrozenAt: string | null;
+  fraudFrozenReason: string | null;
+  fraudFrozenTxId: number | null;
 };
 
 export async function listBenchmarks(): Promise<Benchmark[]> {
@@ -101,4 +178,46 @@ export async function runBenchmark(count: number, fraudRatio: number, name: stri
   });
   if (!r.ok) throw new Error("failed");
   return r.json() as Promise<Benchmark>;
+}
+
+export async function listAdminUsers(): Promise<AdminUser[]> {
+  const r = await fetch(`${API}/api/admin/users`, { headers: await authHeaders() });
+  if (!r.ok) throw new Error("failed");
+  return r.json();
+}
+
+export async function unfreezeUser(userId: number): Promise<AdminUser> {
+  const r = await fetch(`${API}/api/admin/users/${userId}/unfreeze`, {
+    method: "POST",
+    headers: await authHeaders(),
+  });
+  if (!r.ok) throw new Error("failed");
+  return r.json();
+}
+
+export async function updateAdminUserBalance(
+  userId: number,
+  balance: number
+): Promise<AdminUser> {
+  const r = await fetch(`${API}/api/admin/users/${userId}/balance`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify({ balance }),
+  });
+  if (!r.ok) {
+    const msg = await parseApiError(r);
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+export async function deleteAdminUser(userId: number): Promise<void> {
+  const r = await fetch(`${API}/api/admin/users/${userId}`, {
+    method: "DELETE",
+    headers: await authHeaders(),
+  });
+  if (!r.ok) {
+    const msg = await parseApiError(r);
+    throw new Error(msg);
+  }
 }

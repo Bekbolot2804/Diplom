@@ -46,8 +46,11 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         if (!appProperties.idempotency().enabled()) {
             return true;
         }
-        return !HttpMethod.POST.matches(request.getMethod())
-                || !request.getRequestURI().startsWith("/api/transactions");
+        if (!HttpMethod.POST.matches(request.getMethod())) {
+            return true;
+        }
+        String uri = request.getRequestURI();
+        return !uri.startsWith("/api/transactions") && !uri.startsWith("/api/transfers");
     }
 
     @Override
@@ -75,9 +78,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         // Пропускаем запрос и перехватываем ответ
         var wrapped = new ContentCachingResponseWrapper(response);
         chain.doFilter(request, wrapped);
-        wrapped.copyBodyToResponse();
 
-        // Сохраняем ответ в Redis, если запрос успешен (2xx)
         if (wrapped.getStatus() >= 200 && wrapped.getStatus() < 300) {
             byte[] body = wrapped.getContentAsByteArray();
             if (body.length > 0) {
@@ -86,5 +87,6 @@ public class IdempotencyFilter extends OncePerRequestFilter {
                 redisTemplate.opsForValue().set(redisKey, bodyStr, Duration.ofHours(ttlHours));
             }
         }
+        wrapped.copyBodyToResponse();
     }
 }

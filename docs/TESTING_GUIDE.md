@@ -87,19 +87,23 @@ curl -s http://localhost:8088/api/auth/me \
 
 ## 3. Сценарий 3: Легитимный платёж
 
+**Через UI (рекомендуется):** http://localhost:3000 → «Обычный платёж», сумма 49.99 → «Оплатить».
+В шапке отображается баланс. Сумма из формы подставляется в признак Amount для ML.
+
+**Через API:**
+
 ```bash
 curl -s -X POST http://localhost:8088/api/transactions \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "amount": 49.99,
-    "merchant": "Amazon",
-    "features": null
+    "merchant": "Amazon"
   }' | jq .
 ```
 
-`features: null` → backend использует `FeatureGenerator.randomLegitLike()` — случайный
-вектор, не похожий на фрод.
+Без `features` → случайный легитимный вектор V1–V28; **Amount (индекс 28) = сумма платежа**.
+Платёж отклоняется с HTTP 400, если `amount` > баланса счёта.
 
 **Ожидаемый ответ (HTTP 200):**
 ```json
@@ -112,11 +116,15 @@ curl -s -X POST http://localhost:8088/api/transactions \
 }
 ```
 
+При успешном платеже в UI отображается сообщение «Платёж успешно создан.»
+
 ---
 
 ## 4. Сценарий 4: Фродовый платёж
 
-Вектор признаков со смещёнными V1–V28 (паттерн мошенничества из `train.py:28`):
+**Через UI:** переключатель «Демо: подозрительный профиль» → «Оплатить» (часто `FRAUD_BLOCKED`).
+
+**Через API** — вектор со смещёнными V1–V28 (паттерн из `train.py`):
 
 ```bash
 # Генерируем вектор с большими значениями V1-V28 (имитация фрода) и высокой суммой
@@ -145,6 +153,10 @@ curl -s -X POST http://localhost:8088/api/transactions \
 
 **Что показать комиссии**: `bankStatus: NOT_ATTEMPTED` — Backend не обращался к банку,
 потому что ML заблокировал транзакцию на первом этапе.
+
+**Уведомление в UI:** если фродовый платёж отправлен через API при открытой странице «Транзакции»
+(http://localhost:3000), после ответа с `FRAUD_BLOCKED` появляется красное сообщение:
+«Транзакция заблокирована антифродом (ML)…» (см. `TransactionsPage.tsx`).
 
 ---
 
@@ -243,6 +255,95 @@ docker compose exec postgres psql -U gateway -d gateway -c \
 
 ---
 
+## 8.1. Сценарий: заморозка счёта по Spark + разбан admin
+
+1. USER: провести платёж с «Демо: подозрительный профиль» или дождаться Spark `spark_is_fraud=да` и `spark_fraud_score >= 0.9`.
+2. Подождать 5–15 с, обновить страницу — при срабатывании порога в шапке «заморожен».
+3. USER: новый платёж → сообщение о заморозке (HTTP 403).
+4. ADMIN: `admin@example.com` / `Admin@12345` → http://localhost:3000/admin → «Разблокировать».
+5. USER: платёж снова доступен.
+
+Проверка в БД:
+
+```bash
+docker compose exec postgres psql -U gateway -d gateway -c \
+  "SELECT email, fraud_frozen, fraud_frozen_reason FROM users WHERE email='user@example.com';"
+```
+
+---
+
+## 8.1.1. Админ: сброс баланса и удаление тестового USER
+
+Для повторного прогона ПМИ без `docker compose down -v`:
+
+1. Вход `admin@example.com` / `admin123` → http://localhost:3000/admin
+2. В таблице пользователей: ввести баланс (например `10000`) → **Сохранить** для `user@example.com` / `mltest@demo.com`
+3. Для лишних аккаунтов (`pmi-user@test.com` и т.п.) → **Удалить** (кнопка только у USER; ADMIN удалить нельзя)
+
+API:
+
+```bash
+ADMIN_TOKEN=$(curl -s -X POST http://localhost:8088/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@example.com","password":"admin123"}' | jq -r '.token')
+
+curl -s -X POST "http://localhost:8088/api/admin/users/1/balance" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"balance":10000}' | jq .
+
+curl -s -o /dev/null -w "%{http_code}" -X DELETE "http://localhost:8088/api/admin/users/5" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+---
+
+## 8.2. Сценарий: P2P-перевод между пользователями
+
+Для перевода нужны **два** аккаунта с ролью `USER`. После миграции V7 в seed: `user@example.com` и `mltest@demo.com` (пароль `password`). Либо зарегистрируйте второго вручную:
+
+```bash
+curl -s -X POST http://localhost:8088/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"peer@demo.com","password":"Peer@12345"}' | jq .
+```
+
+**UI (два браузера или сессии):**
+
+1. Вход `user@example.com` / `password` → http://localhost:3000
+2. Карточка **«Перевод пользователю»** → в списке выбрать `peer@demo.com`, сумма `100`, профиль «Обычный перевод» → **Перевести**
+3. В **Истории**: строка «Перевод →» с контрагентом `peer@demo.com`, статус `COMPLETED`; баланс в шапке −100
+4. Вход `peer@demo.com` / `Peer@12345` → история «Перевод ←» от `user@example.com`, баланс +100
+
+**Демо ML-блок на переводе:** «Демо: подозрительный профиль» → `FRAUD_BLOCKED`, балансы не меняются.
+
+**curl (от имени отправителя):**
+
+```bash
+TOKEN_A=$(curl -s -X POST http://localhost:8088/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"password"}' | jq -r '.token')
+
+# Список получателей (без себя, только USER)
+curl -s http://localhost:8088/api/transfers/recipients \
+  -H "Authorization: Bearer $TOKEN_A" | jq .
+
+# recipientUserId — id из списка (например 2)
+curl -s -X POST http://localhost:8088/api/transfers \
+  -H "Authorization: Bearer $TOKEN_A" \
+  -H "Content-Type: application/json" \
+  -d '{"recipientUserId":2,"amount":50.0}' | jq '{id,txType,status,counterpartyEmail,bankStatus}'
+```
+
+Проверка в БД (пара исходящая/входящая с одним `transfer_pair_id`):
+
+```bash
+docker compose exec postgres psql -U gateway -d gateway -c \
+  "SELECT id, tx_type, amount, counterparty_email, transfer_pair_id, status FROM transactions WHERE tx_type LIKE 'TRANSFER%' ORDER BY id DESC LIMIT 4;"
+```
+
+---
+
 ## 9. Сценарий 9: Демонстрация идемпотентности (после Redis-интеграции)
 
 ```bash
@@ -299,7 +400,7 @@ docker compose logs backend --tail=50
 # Логи ML-сервиса
 docker compose logs antifraud-ml --tail=30
 
-# Логи Spark job
+# Логи Spark job (при Exited (1) и .ivy2 в логах — пересобрать antifraud-spark)
 docker compose logs antifraud-spark-job --tail=50
 
 # Все транзакции в БД
@@ -321,8 +422,10 @@ docker compose restart backend
 - [ ] `docker compose ps` → все сервисы `healthy`
 - [ ] `bash scripts/check-demo.sh` → всё зелёное
 - [ ] `TOKEN` записан (шаг 2)
-- [ ] Один легитимный платёж прошёл (статус COMPLETED)
-- [ ] Один фродовый платёж заблокирован (статус FRAUD_BLOCKED)
+- [ ] Один легитимный платёж из UI (статус COMPLETED), баланс в шапке
+- [ ] Фрод из UI («подозрительный профиль») или curl — FRAUD_BLOCKED
+- [ ] Платёж > баланса отклоняется (400)
+- [ ] (опционально) Spark freeze + admin unfreeze
 - [ ] Аудит-лог показывает события
 - [ ] Эксперимент запущен, результаты в `experiment/results/`
 - [ ] Ноутбук подключён к питанию (Spark потребляет CPU)

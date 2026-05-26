@@ -18,5 +18,12 @@ public class AuthDtos {
 
     public record TokenResponse(String token) {}
 
-    public record MeResponse(String email, String role, Long accountId) {}
+    public record MeResponse(
+            String email,
+            String role,
+            Long accountId,
+            java.math.BigDecimal balance,
+            String currency,
+            boolean fraudFrozen
+    ) {}
 }

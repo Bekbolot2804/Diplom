@@ -47,11 +47,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             var claims = jwtService.parse(token);
             String email = claims.getSubject();
-            String role = claims.get("role", String.class);
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 var user = userRepository.findByEmail(email).orElse(null);
                 if (user != null) {
-                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
+                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()));
                     var auth = new UsernamePasswordAuthenticationToken(email, null, authorities);
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 }

@@ -3,6 +3,7 @@ package com.gateway.api;
 import com.gateway.api.dto.TransactionDtos;
 import com.gateway.repo.AccountRepository;
 import com.gateway.repo.UserRepository;
+import com.gateway.service.DemoProfile;
 import com.gateway.service.TransactionService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -33,18 +34,7 @@ public class TransactionController {
         var user = userRepository.findByEmail(email).orElseThrow();
         var acc = accountRepository.findFirstByUserIdOrderByIdAsc(user.getId()).orElseThrow();
         var list = transactionService.listForAccount(acc.getId()).stream()
-                .map(t -> new TransactionDtos.TransactionView(
-                        t.getId(),
-                        t.getAmount(),
-                        t.getMerchant(),
-                        t.getStatus(),
-                        t.getBankStatus(),
-                        t.getMlFraudScore(),
-                        t.getMlIsFraud(),
-                        t.getSparkFraudScore(),
-                        t.getSparkIsFraud(),
-                        t.getCreatedAt().toString()
-                ))
+                .map(TransactionMapper::toView)
                 .toList();
         return ResponseEntity.ok(list);
     }
@@ -55,18 +45,12 @@ public class TransactionController {
             @Valid @RequestBody TransactionDtos.CreateRequest req) {
         var user = userRepository.findByEmail(email).orElseThrow();
         var acc = accountRepository.findFirstByUserIdOrderByIdAsc(user.getId()).orElseThrow();
-        var t = transactionService.createPayment(acc.getId(), req.amount(), req.merchant(), req.features());
-        return ResponseEntity.ok(new TransactionDtos.TransactionView(
-                t.getId(),
-                t.getAmount(),
-                t.getMerchant(),
-                t.getStatus(),
-                t.getBankStatus(),
-                t.getMlFraudScore(),
-                t.getMlIsFraud(),
-                t.getSparkFraudScore(),
-                t.getSparkIsFraud(),
-                t.getCreatedAt().toString()
-        ));
+        var t = transactionService.createPayment(
+                acc.getId(),
+                req.amount(),
+                req.merchant(),
+                req.features(),
+                DemoProfile.fromRequest(req.demoProfile()));
+        return ResponseEntity.ok(TransactionMapper.toView(t));
     }
 }

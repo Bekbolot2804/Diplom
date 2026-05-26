@@ -103,12 +103,15 @@ services:
     build:
       context: ./antifraud-spark
       dockerfile: Dockerfile
+    restart: unless-stopped
     environment:
       JDBC_URL: jdbc:postgresql://postgres:5432/gateway
       JDBC_USER: gateway
       JDBC_PASSWORD: gateway
       SPARK_MASTER_URL: spark://spark-master:7077
       BATCH_SECONDS: "5"
+      SPARK_FREEZE_SCORE_THRESHOLD: "0.9"
+      SPARK_FREEZE_ENABLED: "true"
     command: ["/app/submit.sh"]
     depends_on:
       postgres:

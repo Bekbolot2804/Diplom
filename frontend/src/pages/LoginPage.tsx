@@ -40,14 +40,13 @@ export default function LoginPage() {
         </p>
         <p>
           <label>
-            Пароль (мин. 6 символов)
+            Пароль
             <br />
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={6}
               style={{ width: "100%", padding: "0.5rem" }}
             />
           </label>

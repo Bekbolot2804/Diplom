@@ -11,12 +11,16 @@ public class TransactionDtos {
     public record CreateRequest(
             @NotNull @DecimalMin("0.01") BigDecimal amount,
             String merchant,
-            List<Double> features
+            List<Double> features,
+            /** Демо: LEGIT (по умолчанию) или FRAUD — подстановка обучающего профиля для ML */
+            String demoProfile
     ) {}
 
     public record TransactionView(
             Long id,
             BigDecimal amount,
+            String txType,
+            String counterpartyEmail,
             String merchant,
             String status,
             String bankStatus,

@@ -1,0 +1,5 @@
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS fraud_frozen BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS fraud_frozen_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS fraud_frozen_reason TEXT,
+    ADD COLUMN IF NOT EXISTS fraud_frozen_tx_id BIGINT REFERENCES transactions (id);

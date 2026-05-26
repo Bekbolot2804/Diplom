@@ -1,6 +1,7 @@
 package com.gateway.ml;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.gateway.config.AppProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -55,6 +56,10 @@ public class MlClient {
 
     public record PredictResult(double fraudProbability, boolean fraud, String model) {}
 
+    /** FastAPI/Pydantic отдаёт snake_case; без @JsonProperty Jackson оставляет 0.0/false. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record MlResponse(double fraudProbability, boolean isFraud, String model) {}
+    public record MlResponse(
+            @JsonProperty("fraud_probability") double fraudProbability,
+            @JsonProperty("is_fraud") boolean isFraud,
+            String model) {}
 }

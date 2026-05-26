@@ -31,6 +31,18 @@ public class User {
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
+    @Column(name = "fraud_frozen", nullable = false)
+    private boolean fraudFrozen = false;
+
+    @Column(name = "fraud_frozen_at")
+    private Instant fraudFrozenAt;
+
+    @Column(name = "fraud_frozen_reason")
+    private String fraudFrozenReason;
+
+    @Column(name = "fraud_frozen_tx_id")
+    private Long fraudFrozenTxId;
+
     public Long getId() {
         return id;
     }
@@ -77,5 +89,44 @@ public class User {
 
     public boolean isLocked() {
         return lockedUntil != null && Instant.now().isBefore(lockedUntil);
+    }
+
+    public boolean isFraudFrozen() {
+        return fraudFrozen;
+    }
+
+    public void setFraudFrozen(boolean fraudFrozen) {
+        this.fraudFrozen = fraudFrozen;
+    }
+
+    public Instant getFraudFrozenAt() {
+        return fraudFrozenAt;
+    }
+
+    public void setFraudFrozenAt(Instant fraudFrozenAt) {
+        this.fraudFrozenAt = fraudFrozenAt;
+    }
+
+    public String getFraudFrozenReason() {
+        return fraudFrozenReason;
+    }
+
+    public void setFraudFrozenReason(String fraudFrozenReason) {
+        this.fraudFrozenReason = fraudFrozenReason;
+    }
+
+    public Long getFraudFrozenTxId() {
+        return fraudFrozenTxId;
+    }
+
+    public void setFraudFrozenTxId(Long fraudFrozenTxId) {
+        this.fraudFrozenTxId = fraudFrozenTxId;
+    }
+
+    public void unfreezeFraud() {
+        this.fraudFrozen = false;
+        this.fraudFrozenAt = null;
+        this.fraudFrozenReason = null;
+        this.fraudFrozenTxId = null;
     }
 }

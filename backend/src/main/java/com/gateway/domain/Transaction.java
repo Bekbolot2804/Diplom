@@ -3,6 +3,7 @@ package com.gateway.domain;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "transactions")
@@ -14,6 +15,15 @@ public class Transaction {
 
     @Column(name = "account_id", nullable = false)
     private Long accountId;
+
+    @Column(name = "tx_type", nullable = false, length = 16)
+    private String txType = TxType.PAYMENT;
+
+    @Column(name = "counterparty_email")
+    private String counterpartyEmail;
+
+    @Column(name = "transfer_pair_id")
+    private UUID transferPairId;
 
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal amount;
@@ -57,6 +67,30 @@ public class Transaction {
 
     public void setAccountId(Long accountId) {
         this.accountId = accountId;
+    }
+
+    public String getTxType() {
+        return txType;
+    }
+
+    public void setTxType(String txType) {
+        this.txType = txType;
+    }
+
+    public String getCounterpartyEmail() {
+        return counterpartyEmail;
+    }
+
+    public void setCounterpartyEmail(String counterpartyEmail) {
+        this.counterpartyEmail = counterpartyEmail;
+    }
+
+    public UUID getTransferPairId() {
+        return transferPairId;
+    }
+
+    public void setTransferPairId(UUID transferPairId) {
+        this.transferPairId = transferPairId;
     }
 
     public BigDecimal getAmount() {

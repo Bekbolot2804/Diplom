@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Обучение Random Forest и XGBoost на синтетических или CSV данных (формат как creditcard)."""
+"""Обучение ML-моделей (LR, RF, XGBoost, MLP) на синтетических или CSV данных (формат как creditcard)."""
 import os
 import sys
 
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, f1_score
 from sklearn.model_selection import train_test_split
@@ -50,6 +51,11 @@ def main():
         X, y, test_size=0.2, random_state=42, stratify=y
     )
     models = {
+        "logistic_regression": LogisticRegression(
+            max_iter=1000,
+            class_weight="balanced",
+            random_state=42,
+        ),
         "random_forest": RandomForestClassifier(
             n_estimators=120, max_depth=12, class_weight="balanced", random_state=42, n_jobs=-1
         ),

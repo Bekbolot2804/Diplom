@@ -36,6 +36,9 @@ app:
     expiration-ms: 86400000
   ml-service-url: ${APP_ML_SERVICE_URL:http://localhost:8001}
   spark-score-enabled: ${APP_SPARK_SCORE_ENABLED:true}
+  spark-freeze:
+    enabled: ${APP_SPARK_FREEZE_ENABLED:true}
+    score-threshold: ${APP_SPARK_FREEZE_SCORE_THRESHOLD:0.9}
   cache:
     enabled: ${APP_CACHE_ENABLED:true}
   idempotency:

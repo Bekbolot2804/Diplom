@@ -37,6 +37,7 @@ class IdempotencyFilterTest {
                 new AppProperties.Jwt("dev-secret-must-be-at-least-32-characters-long", 86400000L),
                 "http://localhost:8001",
                 true,
+                new AppProperties.SparkFreeze(true, 0.9),
                 new AppProperties.Bank(20, 120, 0.02),
                 new AppProperties.Cache(true),
                 new AppProperties.Idempotency(true, 24)
@@ -57,16 +58,19 @@ class IdempotencyFilterTest {
         var chain = mock(MockFilterChain.class);
         // Симулируем ответ downstream
         doAnswer(inv -> {
-            var resp = (MockHttpServletResponse) inv.getArgument(1);
+            var resp = inv.getArgument(1, jakarta.servlet.http.HttpServletResponse.class);
             resp.setStatus(200);
             resp.setContentType("application/json");
-            resp.getWriter().write("{\"id\":42,\"status\":\"COMPLETED\"}");
+            var w = resp.getWriter();
+            w.write("{\"id\":42,\"status\":\"COMPLETED\"}");
+            w.flush();
             return null;
         }).when(chain).doFilter(any(), any());
 
         filter.doFilter(request, response, chain);
 
-        // Первый запрос проходит через chain
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentAsString()).contains("\"id\":42");
         verify(chain, times(1)).doFilter(any(), any());
         // Результат сохраняется в Redis
         verify(valueOps, times(1)).set(

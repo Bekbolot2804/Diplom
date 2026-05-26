@@ -1,6 +1,8 @@
 package com.gateway.api;
 
+import com.gateway.api.dto.AdminDtos;
 import com.gateway.api.dto.BenchmarkDtos;
+import com.gateway.service.AdminUserService;
 import com.gateway.service.BenchmarkService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -13,9 +15,11 @@ import java.util.List;
 public class AdminController {
 
     private final BenchmarkService benchmarkService;
+    private final AdminUserService adminUserService;
 
-    public AdminController(BenchmarkService benchmarkService) {
+    public AdminController(BenchmarkService benchmarkService, AdminUserService adminUserService) {
         this.benchmarkService = benchmarkService;
+        this.adminUserService = adminUserService;
     }
 
     @PostMapping("/benchmarks/run")
@@ -32,6 +36,29 @@ public class AdminController {
     @GetMapping("/benchmarks")
     public ResponseEntity<List<BenchmarkDtos.BenchmarkView>> list() {
         return ResponseEntity.ok(benchmarkService.recent().stream().map(AdminController::toView).toList());
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<List<AdminDtos.UserView>> listUsers() {
+        return ResponseEntity.ok(adminUserService.listUsers());
+    }
+
+    @PostMapping("/users/{id}/unfreeze")
+    public ResponseEntity<AdminDtos.UserView> unfreeze(@PathVariable Long id) {
+        return ResponseEntity.ok(adminUserService.unfreeze(id));
+    }
+
+    @PostMapping("/users/{id}/balance")
+    public ResponseEntity<AdminDtos.UserView> updateBalance(
+            @PathVariable Long id,
+            @Valid @RequestBody AdminDtos.UpdateBalanceRequest req) {
+        return ResponseEntity.ok(adminUserService.updateBalance(id, req.balance()));
+    }
+
+    @DeleteMapping("/users/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
+        adminUserService.deleteUser(id);
+        return ResponseEntity.noContent().build();
     }
 
     private static BenchmarkDtos.BenchmarkView toView(com.gateway.domain.BenchmarkRun r) {

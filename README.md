@@ -1,6 +1,6 @@
 # Платежный шлюз с антифродом (ML + Spark)
 
-**Техническое задание:** [docs/TZ.md](docs/TZ.md).
+**Техническое задание:** [docs/TZ.md](docs/TZ.md) (детальное). **ТЗ (формат кафедры):** [docs/TZ_GOST.md](docs/TZ_GOST.md). **Задание на ВКР (актуальное):** [docs/Zadanie_VKR_2025.md](docs/Zadanie_VKR_2025.md). **Руководство пользователя:** [docs/User_Guide.md](docs/User_Guide.md).
 
 Монорепозиторий: Spring Boot (API), React (UI), Python FastAPI (ML), PySpark (Big Data), PostgreSQL, Docker Compose.
 
@@ -57,7 +57,7 @@ docker compose up -d
 
 ## Датасет для обучения ML
 
-По умолчанию при старте контейнера `antifraud-ml` генерируется синтетический датасет (аналог признаков `creditcard.csv`) и обучаются Random Forest и XGBoost; для инференса используется лучшая по F1 модель.
+По умолчанию при старте контейнера `antifraud-ml` генерируется синтетический датасет (аналог признаков `creditcard.csv`) и обучаются логистическая регрессия, Random Forest, XGBoost и MLP; для инференса используется лучшая по F1 модель.
 
 Чтобы использовать файл [Kaggle Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud), смонтируйте CSV в контейнер и задайте `TRAIN_DATA_PATH=/data/creditcard.csv`.
 

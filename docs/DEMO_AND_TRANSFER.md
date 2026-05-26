@@ -131,6 +131,10 @@ docker compose exec postgres psql -U gateway -d gateway -c \
 - **Долгий первый `docker compose build`** (20+ мин из‑за `npm install` во frontend) — нормально для первого раза.
 - **ML degraded** — смотреть `docker compose logs antifraud-ml` до конца `train.py`.
 - **Пустые колонки Spark** — подождать 5–15 с; проверить `docker compose ps antifraud-spark-job`.
+- **ML всегда 0 в UI** — убедиться, что backend пересобран: сумма платежа должна попадать в признак Amount; для фрода — переключатель «подозрительный профиль».
+- **Платёж больше баланса** — ожидаемый отказ 400; начальный баланс seed-user 10 000 USD, это не лимит одной операции.
+- **Заморозка Spark** — `fraud_frozen` при `spark_is_fraud` и score ≥ 0.9; разбан в `/admin`.
+- **`antifraud-spark-job` Exited (1)`, в логах `.ivy2/cache` / `FileNotFoundException`** — пересобрать Spark-образ: `docker compose build spark-master spark-worker antifraud-spark-job && docker compose up -d spark-master spark-worker antifraud-spark-job` (JDBC встроен в образ, без `--packages` при старте).
 - **Новая регистрация** — пароль: ≥8 символов, цифра, спецсимвол; для демо используйте seed-аккаунты.
 
 ---

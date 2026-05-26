@@ -1,11 +1,14 @@
 package com.gateway.service;
 
+import com.gateway.api.PaymentException;
 import com.gateway.domain.FraudScore;
 import com.gateway.domain.Transaction;
+import com.gateway.domain.TxType;
 import com.gateway.ml.MlClient;
 import com.gateway.repo.AccountRepository;
 import com.gateway.repo.FraudScoreRepository;
 import com.gateway.repo.TransactionRepository;
+import com.gateway.repo.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +20,7 @@ public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
+    private final UserRepository userRepository;
     private final FraudScoreRepository fraudScoreRepository;
     private final BankEmulator bankEmulator;
     private final MlClient mlClient;
@@ -25,12 +29,14 @@ public class TransactionService {
     public TransactionService(
             TransactionRepository transactionRepository,
             AccountRepository accountRepository,
+            UserRepository userRepository,
             FraudScoreRepository fraudScoreRepository,
             BankEmulator bankEmulator,
             MlClient mlClient,
             FeatureGenerator featureGenerator) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
+        this.userRepository = userRepository;
         this.fraudScoreRepository = fraudScoreRepository;
         this.bankEmulator = bankEmulator;
         this.mlClient = mlClient;
@@ -43,15 +49,30 @@ public class TransactionService {
     }
 
     @Transactional
-    public Transaction createPayment(Long accountId, BigDecimal amount, String merchant, List<Double> features) {
+    public Transaction createPayment(
+            Long accountId,
+            BigDecimal amount,
+            String merchant,
+            List<Double> features,
+            DemoProfile demoProfile) {
         var account = accountRepository.findById(accountId).orElseThrow();
-        List<Double> vec = features != null && features.size() == 30 ? features : featureGenerator.randomLegitLike();
+        var user = userRepository.findById(account.getUserId()).orElseThrow();
+
+        if (user.isFraudFrozen()) {
+            throw PaymentException.accountFrozen();
+        }
+        if (amount.compareTo(account.getBalance()) > 0) {
+            throw PaymentException.insufficientBalance();
+        }
+
+        List<Double> vec = featureGenerator.buildFeatures(amount, features, demoProfile);
         String featuresJson = featureGenerator.toJson(vec);
 
         var ml = mlClient.predict(vec);
 
         var tx = new Transaction();
         tx.setAccountId(account.getId());
+        tx.setTxType(TxType.PAYMENT);
         tx.setAmount(amount);
         tx.setMerchant(merchant != null ? merchant : "unknown");
         tx.setFeaturesJson(featuresJson);

@@ -1,7 +1,7 @@
 """
 ML-пайплайн для сравнительного эксперимента.
 
-Обучает RandomForest, XGBoost, MLP на тренировочном сплите,
+Обучает LogisticRegression, RandomForest, XGBoost, MLP на тренировочном сплите,
 оценивает качество и производительность (latency / throughput)
 на тестовом сплите с теми же гиперпараметрами, что и в production
 (antifraud-ml/train.py), чтобы результаты были сопоставимы.
@@ -12,6 +12,7 @@ import time
 from typing import Any
 
 import numpy as np
+from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     classification_report,
@@ -32,6 +33,11 @@ LATENCY_SINGLE_REPEATS = 500   # сколько раз измеряем един
 def _model_configs() -> dict[str, Any]:
     """Гиперпараметры идентичны antifraud-ml/train.py."""
     return {
+        "LogisticRegression": LogisticRegression(
+            max_iter=1000,
+            class_weight="balanced",
+            random_state=42,
+        ),
         "RandomForest": RandomForestClassifier(
             n_estimators=120,
             max_depth=12,

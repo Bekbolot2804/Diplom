@@ -68,6 +68,12 @@ public class AuthController {
         }
         var user = userRepository.findByEmail(email).orElseThrow();
         var acc = accountRepository.findFirstByUserIdOrderByIdAsc(user.getId()).orElseThrow();
-        return ResponseEntity.ok(new AuthDtos.MeResponse(user.getEmail(), user.getRole(), acc.getId()));
+        return ResponseEntity.ok(new AuthDtos.MeResponse(
+                user.getEmail(),
+                user.getRole(),
+                acc.getId(),
+                acc.getBalance(),
+                acc.getCurrency(),
+                user.isFraudFrozen()));
     }
 }

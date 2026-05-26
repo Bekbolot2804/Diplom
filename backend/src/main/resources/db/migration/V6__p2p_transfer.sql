@@ -1,0 +1,4 @@
+ALTER TABLE transactions
+    ADD COLUMN IF NOT EXISTS tx_type VARCHAR(16) NOT NULL DEFAULT 'PAYMENT',
+    ADD COLUMN IF NOT EXISTS counterparty_email VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS transfer_pair_id UUID;
